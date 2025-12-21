@@ -1,0 +1,548 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "submit-inquiry",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f354ef65-e5c5-43db-ad69-b693cc0a9870",
+      "name": "Webhook",
+      "webhookId": "e31abef0-9aab-492a-af08-9cf5b79a7fdb"
+    },
+    {
+      "parameters": {
+        "jsCode": "let score = 0;\n\nconst body = $input.first().json.body\n\n// =======================\n// 1️⃣ URGENCY SCORING (0–40)\n// =======================\nif (body.urgency === \"High\") {\n  score += 40;\n} else if (body.urgency === \"Medium\") {\n  score += 25;\n} else if (body.urgency === \"Low\") {\n  score += 10;\n} else if (body.urgency === \"Just exploring\") {\n  score += 0;\n}\n\n// =======================\n// 2️⃣ BUDGET SCORING (0–20)\n// =======================\nconst minBudget = body.budget_range?.min;\nconst maxBudget = body.budget_range?.max;\n\nif (minBudget !== null && maxBudget !== null) {\n  score += 20;\n} else if (minBudget !== null || maxBudget !== null) {\n  score += 10;\n} else {\n  score += 0;\n}\n\n// =======================\n// 3️⃣ LOCATION SPECIFICITY (0–20)\n// =======================\nconst location = body.location;\n\nif (location && location.trim() !== \"\") {\n  const lowerLocation = location.toLowerCase();\n\n  const exactKeywords = [\"phase\", \"sector\", \"block\", \"town\", \"dha\", \"bahria\"];\n  const hasExactKeyword = exactKeywords.some(k => lowerLocation.includes(k));\n  const hasNumber = /\\d/.test(lowerLocation);\n\n  if (hasExactKeyword && hasNumber) {\n    score += 20; // Exact area\n  } else {\n    score += 10; // City only\n  }\n} else {\n  score += 0;\n}\n\n// =======================\n// 4️⃣ REQUIREMENT DETAIL QUALITY (0–20)\n// =======================\nconst description = body.detailed_req || \"\";\n\nif (description.length > 120) {\n  score += 20;\n} else if (description.length > 40) {\n  score += 10;\n} else {\n  score += 0;\n}\n\n// =======================\n// 5️⃣ FINAL LEAD TYPE\n// =======================\nlet leadType = \"COLD\";\n\nif (score >= 80) {\n  leadType = \"HOT\";\n} else if (score >= 50) {\n  leadType = \"WARM\";\n}\n\n// =======================\n// 6️⃣ RETURN OUTPUT\n// =======================\nreturn [\n  {\n    json: {\n      leadScore: score,\n      leadType: leadType\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "de32b3cb-e42e-46f5-975e-88de356c6907",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6baa6faf-9cd6-4f9e-87da-bf967647a6cd",
+              "leftValue": "={{ $json.leadType }}",
+              "rightValue": "HOT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "789500f1-2774-4f6c-9266-d38190995efa",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agents = \"agent1\";\nconst assignedAgent = agents;\n\nreturn [\n  {\n    json: {\n      assignedAgent\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        -160
+      ],
+      "id": "48537d2e-ab10-4f02-852c-749a9d9e4f1b",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "from": "=+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "=🔥 New HOT Lead \nLocation: {{ $('Webhook').item.json.body.location }}\nBudget:  {{ $('Webhook').item.json.body.budget_range.min }} – {{ $('Webhook').item.json.body.budget_range.max }}\nUrgency: {{ $('Webhook').item.json.body.urgency }}\nAssigned Agent: {{$json[\"assignedAgent\"]}} \nContact via: {{ $('Webhook').item.json.body.prefer_contact }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        -160
+      ],
+      "id": "032e70ba-82d9-4e19-96d0-40a41e16f013",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ilse-unlisping-uncomparably.ngrok-free.dev/api/leads/save-twilio-response",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"full_name\": \"{{ $('Webhook').item.json.body.full_name }}\",\n  \"phone_no\": \"{{ $('Webhook').item.json.body.phone_no }}\",\n  \"email\": \"{{ $('Webhook').item.json.body.email }}\",\n  \"lead_type\": \"{{ $('Webhook').item.json.body.lead_type }}\",\n  \"property_type\": \"{{ $('Webhook').item.json.body.property_type }}\",\n  \"property_size\": {{ $('Webhook').item.json.body.property_size }},\n  \"location\": \"{{ $('Webhook').item.json.body.location }}\",\n  \"budget_range\": {\n    \"min\": {{ $('Webhook').item.json.body.budget_range.min }},\n    \"max\": {{ $('Webhook').item.json.body.budget_range.max }}\n  },\n  \"purpose\": \"{{ $('Webhook').item.json.body.purpose }}\",\n  \"detailed_req\": \"{{ $('Webhook').item.json.body.detailed_req }}\",\n  \"urgency\": \"{{ $('Webhook').item.json.body.urgency }}\",\n  \"prefer_contact\": \"{{ $('Webhook').item.json.body.prefer_contact }}\",\n  \"best_time_to_contact\": \"{{ $('Webhook').item.json.body.best_time_to_contact }}\",\n  \"leadScore\": {{ $('If').item.json.leadScore }},\n  \"leadType\": \"{{ $('If').item.json.leadType }}\",\n  \"assignedAgent\": \"{{ $('Code in JavaScript1').item.json.assignedAgent }}\",\n  \"twilioResponse\": {{ JSON.stringify($json.body) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1552,
+        -160
+      ],
+      "id": "be73f45b-9720-4072-aff1-6dae31d715ff",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "from": "=+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "Thanks! Agent will contact you shortly",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1808,
+        -160
+      ],
+      "id": "417b2b14-9278-4980-9342-a9754518f70b",
+      "name": "Send an SMS/MMS/WhatsApp message1",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6f542843-bf15-42d7-bda6-5db174aff590",
+              "leftValue": "={{ $('Code in JavaScript').item.json.leadType }}",
+              "rightValue": "WARM",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        640,
+        160
+      ],
+      "id": "f39e7fa6-10ad-4ce4-a780-6bed05a4389b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agents = \"agent2\";\nconst assignedAgent = agents;\n\nreturn [\n  {\n    json: {\n      assignedAgent\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        144
+      ],
+      "id": "60171b5b-cdd7-4743-98b7-62ced317e1a3",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "=New WARM Lead \nLocation: {{$('Webhook').item.json.body.location }}\nBudget:  {{ $('Webhook').item.json.body.budget_range.min }} – {{ $('Webhook').item.json.body.budget_range.max }}\nUrgency: {{ $('Webhook').item.json.body.urgency }}\nAssigned Agent: {{$json[\"assignedAgent\"]}} \nContact via: {{ $('Webhook').item.json.body.prefer_contact }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        144
+      ],
+      "id": "1def816d-c50e-4756-9c77-1b4252eadf21",
+      "name": "Send an SMS/MMS/WhatsApp message2",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ilse-unlisping-uncomparably.ngrok-free.dev/api/leads/save-twilio-response",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"full_name\": \"{{ $('Webhook').item.json.body.full_name }}\",\n  \"phone_no\": \"{{ $('Webhook').item.json.body.phone_no }}\",\n  \"email\": \"{{ $('Webhook').item.json.body.email }}\",\n  \"lead_type\": \"{{ $('Webhook').item.json.body.lead_type }}\",\n  \"property_type\": \"{{ $('Webhook').item.json.body.property_type }}\",\n  \"property_size\": {{ $('Webhook').item.json.body.property_size }},\n  \"location\": \"{{ $('Webhook').item.json.body.location }}\",\n  \"budget_range\": {\n    \"min\": {{ $('Webhook').item.json.body.budget_range.min }},\n    \"max\": {{ $('Webhook').item.json.body.budget_range.max }}\n  },\n  \"purpose\": \"{{ $('Webhook').item.json.body.purpose }}\",\n  \"detailed_req\": \"{{ $('Webhook').item.json.body.detailed_req }}\",\n  \"urgency\": \"{{ $('Webhook').item.json.body.urgency }}\",\n  \"prefer_contact\": \"{{ $('Webhook').item.json.body.prefer_contact }}\",\n  \"best_time_to_contact\": \"{{ $('Webhook').item.json.body.best_time_to_contact }}\",\n  \"leadScore\": {{ $('If').item.json.leadScore }},\n  \"leadType\": \"{{ $('If').item.json.leadType }}\",\n  \"assignedAgent\": \"{{ $('Code in JavaScript2').item.json.assignedAgent }}\",\n  \"twilioResponse\": {{ JSON.stringify($json.body) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1616,
+        144
+      ],
+      "id": "30cb613c-6b53-40ac-8a63-230e5b8c2044",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "=Hi  {{ $json.lead.full_name }}👋  \n\nThank you for reaching out to us.  \nWe’ve received your inquiry for a House in {{ $json.lead.location }}.\n\n👤 Our consultant {{ $('Code in JavaScript2').item.json.assignedAgent }} will review your requirements and contact you shortly at a suitable time.\n\nMeanwhile, feel free to reply if you have any additional details or questions.\n\n— Team RealEstate\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        144
+      ],
+      "id": "cb368d5f-9fdc-498a-bb8e-eb40f1f534d1",
+      "name": "Send an SMS/MMS/WhatsApp message3",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fcdd9430-c4a6-49fd-9bc6-de5774acfd42",
+              "leftValue": "={{ $('If').item.json.leadType }}",
+              "rightValue": "COLD",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        864,
+        528
+      ],
+      "id": "f9cf0f57-87dc-44fa-8555-2ab87e9794f5",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agents = \"agent3\";\nconst assignedAgent = agents;\n\nreturn [\n  {\n    json: {\n      assignedAgent\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        512
+      ],
+      "id": "dc2be3ae-fd74-440d-b444-a62ff6607ae5",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "=New WARM Lead \nLocation: {{$('Webhook').item.json.body.location }}\nBudget:  {{ $('Webhook').item.json.body.budget_range.min }} – {{ $('Webhook').item.json.body.budget_range.max }}\nUrgency: {{ $('Webhook').item.json.body.urgency }}\nAssigned Agent: {{$json[\"assignedAgent\"]}} \nContact via: {{ $('Webhook').item.json.body.prefer_contact }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        512
+      ],
+      "id": "f25a624d-ae02-4c5b-944b-3510814aed5e",
+      "name": "Send an SMS/MMS/WhatsApp message4",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ilse-unlisping-uncomparably.ngrok-free.dev/api/leads/save-twilio-response",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"full_name\": \"{{ $('Webhook').item.json.body.full_name }}\",\n  \"phone_no\": \"{{ $('Webhook').item.json.body.phone_no }}\",\n  \"email\": \"{{ $('Webhook').item.json.body.email }}\",\n  \"lead_type\": \"{{ $('Webhook').item.json.body.lead_type }}\",\n  \"property_type\": \"{{ $('Webhook').item.json.body.property_type }}\",\n  \"property_size\": {{ $('Webhook').item.json.body.property_size }},\n  \"location\": \"{{ $('Webhook').item.json.body.location }}\",\n  \"budget_range\": {\n    \"min\": {{ $('Webhook').item.json.body.budget_range.min }},\n    \"max\": {{ $('Webhook').item.json.body.budget_range.max }}\n  },\n  \"purpose\": \"{{ $('Webhook').item.json.body.purpose }}\",\n  \"detailed_req\": \"{{ $('Webhook').item.json.body.detailed_req }}\",\n  \"urgency\": \"{{ $('Webhook').item.json.body.urgency }}\",\n  \"prefer_contact\": \"{{ $('Webhook').item.json.body.prefer_contact }}\",\n  \"best_time_to_contact\": \"{{ $('Webhook').item.json.body.best_time_to_contact }}\",\n  \"leadScore\": {{ $('If').item.json.leadScore }},\n  \"leadType\": \"{{ $('If').item.json.leadType }}\",\n  \"assignedAgent\": \"{{ $('Code in JavaScript3').item.json.assignedAgent }}\",\n  \"twilioResponse\": {{ JSON.stringify($json.body) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1936,
+        512
+      ],
+      "id": "3ea735e6-6f94-491d-b4a0-234b40e8043e",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+923125818370",
+        "toWhatsapp": true,
+        "message": "=Hi {{ $json.lead.full_name }}👋  \n\nThank you for submitting your inquiry.  \nWe’ve noted your requirements and saved them in our system.\n\nOur team may reach out if relevant opportunities come up.  \nFeel free to contact us anytime if you need assistance.\n\n— Team RealEstate\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        2240,
+        512
+      ],
+      "id": "612e9a8f-6b2c-4309-877d-c8c4e7659f2d",
+      "name": "Send an SMS/MMS/WhatsApp message5",
+      "credentials": {
+        "twilioApi": {
+          "id": "Vu8wIqIgkLwCUBm0",
+          "name": "Twilio account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message4": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "47cda774-ae08-4bc2-aeb1-8dc40149d2f6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f4d34d9ccbbf53bd48d67ff2f3af792829df21302e5eaaf01c18c23990b5b3ee"
+  },
+  "id": "WKX78AxzK8U7YmdZ",
+  "tags": []
+}

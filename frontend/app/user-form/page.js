@@ -15,39 +15,68 @@ import {
   TrendingUp,
   Target
 } from 'lucide-react';
+import axios from "axios"; // Import Axios
+
 
 const EstateFlowAIForm = () => {
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
+    full_name: '',
+    phone_no: '',
     email: '',
-    leadType: 'Buying',
-    propertyType: 'House',
-    propertySize: '5 Marla',
+    lead_type: 'Buying',
+    property_type: 'House',
+    property_size: 0,
     location: '',
-    budgetMin: '',
-    budgetMax: '',
+    budget_range: {
+      min: '', // Correctly nested
+      max: '', // Correctly nested
+    },
     purpose: 'Personal Use',
-    message: '',
+    detailed_req: '',
     urgency: 'Medium',
-    contactMethod: 'WhatsApp',
-    contactTime: 'Morning'
+    prefer_contact: 'WhatsApp',
+    best_time_to_contact: 'Morning',
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async(e) => {
     e.preventDefault();
-    console.log('Form submitted:', formData);
+    // console.log('Form submitted:', formData);
     // API integration would go here
+    try{
+      const res=await axios.post("https://ilse-unlisping-uncomparably.ngrok-free.dev/api/submit-inquiry",formData,{
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      console.log("Response:", res.data); // Log the response for debugging
+      alert("Form submitted successfully!");
+    } catch (err) {
+      console.error("Error submitting form:", err.response?.data || err.message);
+      alert("Failed to submit the form. Please try again.");
+    }
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
+  
+    // Handle nested fields like budget_range.min and budget_range.max
+    if (name.includes('budget_range')) {
+      const [parent, child] = name.split('.');
+      setFormData((prev) => ({
+        ...prev,
+        [parent]: {
+          ...prev[parent],
+          [child]: value,
+        },
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
+    }
+  };  
+       
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-4 md:p-6 lg:p-8">
       {/* Header */}
@@ -123,8 +152,8 @@ const EstateFlowAIForm = () => {
                     </label>
                     <input
                       type="text"
-                      name="name"
-                      value={formData.name}
+                      name="full_name"
+                      value={formData.full_name}
                       onChange={handleChange}
                       required
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
@@ -140,8 +169,8 @@ const EstateFlowAIForm = () => {
                     </label>
                     <input
                       type="tel"
-                      name="phone"
-                      value={formData.phone}
+                      name="phone_no"
+                      value={formData.phone_no}
                       onChange={handleChange}
                       required
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
@@ -181,8 +210,8 @@ const EstateFlowAIForm = () => {
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">Lead Type *</label>
                     <select
-                      name="leadType"
-                      value={formData.leadType}
+                      name="lead_type"
+                      value={formData.lead_type}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     >
@@ -197,8 +226,8 @@ const EstateFlowAIForm = () => {
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">Property Type *</label>
                     <select
-                      name="propertyType"
-                      value={formData.propertyType}
+                      name="property_type"
+                      value={formData.property_type}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     >
@@ -215,8 +244,8 @@ const EstateFlowAIForm = () => {
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">Property Size *</label>
                     <select
-                      name="propertySize"
-                      value={formData.propertySize}
+                      name="property_size"
+                      value={formData.property_size}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     >
@@ -247,31 +276,31 @@ const EstateFlowAIForm = () => {
 
                   {/* Budget Range */}
                   <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                      <DollarSign className="w-4 h-4" />
-                      Budget Range *
-                    </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        name="budgetMin"
-                        value={formData.budgetMin}
-                        onChange={handleChange}
-                        required
-                        className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
-                        placeholder="Min"
-                      />
-                      <input
-                        type="text"
-                        name="budgetMax"
-                        value={formData.budgetMax}
-                        onChange={handleChange}
-                        required
-                        className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
-                        placeholder="Max"
-                      />
-                    </div>
-                  </div>
+  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+    <DollarSign className="w-4 h-4" />
+    Budget Range *
+  </label>
+  <div className="grid grid-cols-2 gap-3">
+    <input
+      type="text"
+      name="budget_range.min" // Updated name for nested object
+      value={formData.budget_range.min}
+      onChange={handleChange}
+      required
+      className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+      placeholder="Min"
+    />
+    <input
+      type="text"
+      name="budget_range.max" // Updated name for nested object
+      value={formData.budget_range.max}
+      onChange={handleChange}
+      required
+      className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+      placeholder="Max"
+    />
+  </div>
+</div>
 
                   {/* Purpose */}
                   <div className="space-y-2">
@@ -306,8 +335,8 @@ const EstateFlowAIForm = () => {
                     Detailed Requirements (AI will analyze this) *
                   </label>
                   <textarea
-                    name="message"
-                    value={formData.message}
+                    name="detailed_req"
+                    value={formData.detailed_req}
                     onChange={handleChange}
                     required
                     rows={4}
@@ -379,16 +408,16 @@ const EstateFlowAIForm = () => {
                         <label
                           key={method}
                           className={`flex items-center justify-center p-3 border rounded-lg cursor-pointer transition-all duration-200 ${
-                            formData.contactMethod === method
+                            formData.prefer_contact === method
                               ? 'border-green-500 bg-green-50 text-green-600'
                               : 'border-gray-200 hover:border-gray-300'
                           }`}
                         >
                           <input
                             type="radio"
-                            name="contactMethod"
+                            name="prefer_contact"
                             value={method}
-                            checked={formData.contactMethod === method}
+                            checked={formData.prefer_contact === method}
                             onChange={handleChange}
                             className="sr-only"
                           />
@@ -404,13 +433,13 @@ const EstateFlowAIForm = () => {
                       Best Time to Contact
                     </label>
                     <select
-                      name="contactTime"
-                      value={formData.contactTime}
+                      name="best_time_to_contact"
+                      value={formData.best_time_to_contact}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
                     >
                       <option value="Morning">Morning (9 AM - 12 PM)</option>
-                      <option value="Afternoon">Afternoon (12 PM - 5 PM)</option>
+                      <option value="Afernoon">Afternoon (12 PM - 5 PM)</option>
                       <option value="Evening">Evening (5 PM - 9 PM)</option>
                       <option value="Any time">Any time</option>
                     </select>
